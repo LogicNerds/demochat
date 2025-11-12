@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Wynne Holiday Chat</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      color: #fff;
+      background: radial-gradient(circle at top, #16425b 0%, #081c24 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .snow, .snow::before, .snow::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, #fff 100%, transparent 100%),
+        radial-gradient(3px 3px at 100px 80px, #fff 100%, transparent 100%),
+        radial-gradient(2px 2px at 200px 50px, #fff 100%, transparent 100%),
+        radial-gradient(2px 2px at 300px 120px, #fff 100%, transparent 100%),
+        radial-gradient(3px 3px at 400px 20px, #fff 100%, transparent 100%),
+        radial-gradient(2px 2px at 550px 90px, #fff 100%, transparent 100%);
+      background-size: 600px 200px;
+      animation: snow 18s linear infinite;
+      opacity: 0.6;
+    }
+    .snow::before {
+      animation-duration: 24s;
+      background-size: 800px 250px;
+      opacity: 0.7;
+    }
+    .snow::after {
+      animation-duration: 36s;
+      background-size: 1000px 300px;
+      opacity: 0.5;
+    }
+    @keyframes snow {
+      to {
+        transform: translateY(120vh);
+      }
+    }
+
+    .chatbox {
+      background: #0b2c3a;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 640px;
+      width: 90%;
+      box-shadow: 0 10px 40px #0008;
+      border: 1px solid #ffffff22;
+      z-index: 1;
+    }
+
+    h1 {
+      margin: 0 0 10px 0;
+      text-align: center;
+      color: #f4d35e;
+    }
+
+    .messages {
+      background: #0f3a4a;
+      border-radius: 8px;
+      padding: 12px;
+      height: 300px;
+      overflow-y: auto;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+
+    .msg-user { color: #aef1dd; margin-bottom: 6px; }
+    .msg-bot { color: #fff; margin-bottom: 6px; }
+
+    textarea {
+      width: 100%;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: none;
+      padding: 10px;
+      resize: vertical;
+      background: #0d2230;
+      color: #fff;
+    }
+
+    button {
+      margin-top: 10px;
+      background: linear-gradient(180deg, #c8f0e9, #2a9d8f);
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="snow"></div>
+  <div class="chatbox">
+    <h1> 🎁Wynne Holiday Chat🎁 </h1>
+    <div id="messages" class="messages"></div>
+    <textarea id="input" placeholder="Ask Wynne a question..."></textarea>
+    <button id="sendBtn">Send</button>
+  </div>
+
+  <script>
+    const WEBHOOK_URL = "https://elijahchristo.app.n8n.cloud/webhook/66e50f98-9da9-4c3f-8fca-29e8c4d36cec";
+    const messagesEl = document.getElementById("messages");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let sessionId = localStorage.getItem("wynne_session");
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      localStorage.setItem("wynne_session", sessionId);
+    }
+
+    function appendMessage(role, text) {
+      const el = document.createElement("div");
+      el.className = role === "user" ? "msg-user" : "msg-bot";
+      el.textContent = (role === "user" ? "You: " : "Wynne: ") + text;
+      messagesEl.appendChild(el);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+      appendMessage("user", text);
+      inputEl.value = "";
+      sendBtn.disabled = true;
+
+      const payload = { chatInput: text, sessionId };
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const contentType = res.headers.get("content-type") || "";
+        let data;
+        if (contentType.includes("application/json")) {
+          data = await res.json();
+        } else {
+          data = await res.text();
+        }
+
+        if (!res.ok) throw new Error(data);
+        appendMessage("bot", typeof data === "string" ? data : data.output || JSON.stringify(data, null, 2));
+      } catch (err) {
+        appendMessage("bot", "Error: " + err.message + "\n(CORS may block local requests — open the webhook URL directly if needed.)");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    inputEl.addEventListener("keydown", e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") sendMessage();
+    });
+  </script>
+</body>
+</html>
